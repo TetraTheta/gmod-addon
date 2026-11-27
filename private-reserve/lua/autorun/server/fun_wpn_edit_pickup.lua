@@ -39,12 +39,15 @@ local function EditPickupWeapon(ply, src_cls, replacement)
   if not IsValid(ply) then return end
   ply:SetSuppressPickupNotices(false)
   if not ply:Alive() or not ply:HasWeapon(src_cls) then return end
-  if not ply:HasWeapon(replacement.target_class) then
-    local target_wep = ply:Give(replacement.target_class)
-    if not IsValid(target_wep) then return end
-  end
   local active_wep = ply:GetActiveWeapon()
-  if IsValid(active_wep) and active_wep:GetClass() == src_cls then ply:SelectWeapon(replacement.target_class) end
+  local had_active_wep = IsValid(active_wep)
+  local should_select = had_active_wep and active_wep:GetClass() == src_cls
+  if not ply:HasWeapon(replacement.target_class) then
+    local target_wep = ply:Give(replacement.target_class, false)
+    if not IsValid(target_wep) then return end
+    should_select = should_select or not had_active_wep or target_wep:GetWeight() > active_wep:GetWeight()
+  end
+  if should_select then ply:SelectWeapon(replacement.target_class) end
   ply:StripWeapon(src_cls)
   ply:GiveAmmo(replacement.ammo_count, replacement.ammo_type, false)
 end
