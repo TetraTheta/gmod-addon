@@ -74,3 +74,6 @@ AddParticles("particles/water.pcf")
 -- LambdaBuilds #04: Tundra
 AddParticles("particles/bbtundra.pcf")
 AddParticles("particles/rain_fx.pcf")
+
+-- Map Labs: Hazardous Waste
+AddParticles("particles/maplabs_hazwaste.pcf")
