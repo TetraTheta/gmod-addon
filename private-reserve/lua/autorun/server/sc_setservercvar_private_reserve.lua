@@ -164,6 +164,7 @@ bridge.Register({
   pr_enable_loadout = { type = "int", default = "0", min = 0, max = 2 },
   pr_enable_shoot_open_crate = { type = "bool", default = "0" },
   pr_enable_special_damage = { type = "bool", default = "0" },
+  pr_reduce_explosion_damage = { type = "float", default = "0", min = 0, max = 100, decimals = 0 },
   pr_shoot_button_use_enable = { type = "bool", default = "0" },
   pr_shoot_button_use_excluded_weapons = { type = "string", default = "" },
   pr_shoot_button_use_unlock = { type = "bool", default = "0" },

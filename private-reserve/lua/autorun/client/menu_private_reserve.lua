@@ -35,6 +35,7 @@ local function AddWeaponMenu(panel)
   menu_lib.AddServerCheckBox(panel, "Modify weapon pickup", "pr_edit_weapon_pickup", setter_cmd, "Allows custom pickup behavior for supported weapons.")
   menu_lib.AddServerCheckBox(panel, "Reload on kill", "pr_enable_kill_reload", setter_cmd, "Reloads the current weapon after a kill.")
   menu_lib.AddServerCheckBox(panel, "Special damage rules", "pr_enable_special_damage", setter_cmd, "Applies custom damage rules for supported weapons and damage types.")
+  menu_lib.AddServerSlider(panel, "Reduce player explosion damage (%)", "pr_reduce_explosion_damage", setter_cmd, 0, 100, 0, "Reduces player-created explosion damage to players. 0 = Disabled, 100 = Prevent all damage.")
 end
 
 ---Populates the Private Reserve utility menus.

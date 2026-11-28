@@ -28,6 +28,7 @@ pr_enable_kill_reload <0|1> - Reload current weapon when kill. 0 = Disable, 1 = 
 pr_enable_loadout <0|1|2> - Automatic loadout mode. 0 = Preserve, 1 = Fill if empty, 2 = Replace.
 pr_enable_shoot_open_crate <0|1> - Enable opening Ammo Crate by shooting it. 0 = Disable, 1 = Enable.
 pr_enable_special_damage <0|1> - Modify damage when using certain weapons. 0 = Disable, 1 = Enable.
+pr_reduce_explosion_damage <0-100> - Reduce player-created explosion damage to players by this percentage. 0 = Disable, 100 = Prevent all damage.
 pr_shoot_button_use_enable <0|1> - Use buttons and doors hit by player bullets. 0 = Disable, 1 = Enable.
 pr_shoot_button_use_excluded_weapons <weapon classes> - Space or comma separated weapon classes excluded from shoot-to-use.
 pr_shoot_button_use_unlock <0|1> - Unlock target before shoot-to-use. 0 = Disable, 1 = Enable.
@@ -41,6 +42,7 @@ _CreateConVar("pr_enable_kill_reload", "Reload current weapon when kill. 0 = Dis
 _CreateConVar("pr_enable_loadout", "Automatic loadout mode. 0 = Preserve, 1 = Fill if empty, 2 = Replace.", "0", 0, 2)
 _CreateConVar("pr_enable_shoot_open_crate", "Enable opening Ammo Crate by shooting it. 0 = Disable, 1 = Enable.", "0", 0, 1)
 _CreateConVar("pr_enable_special_damage", "Modify damage when using certain weapons. 0 = Disable, 1 = Enable.", "0", 0, 1)
+_CreateConVar("pr_reduce_explosion_damage", "Reduce player-created explosion damage to players by this percentage. 0 = Disable, 100 = Prevent all damage.", "0", 0, 100)
 _CreateConVar("pr_shoot_button_use_enable", "Use buttons and doors hit by player bullets. 0 = Disable, 1 = Enable.", "0", 0, 1)
 _CreateConVar("pr_shoot_button_use_unlock", "Unlock target before shoot-to-use. 0 = Disable, 1 = Enable.", "0", 0, 1)
 _CreateStringConVar("pr_shoot_button_use_excluded_weapons", "Space or comma separated weapon classes excluded from shoot-to-use.", "")
