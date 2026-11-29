@@ -1,4 +1,8 @@
-hook.Add("InitPostEntity", "FixMap_ASC_InitPostEntity", function()
+--[[
+Mod: Silent Escape
+]]
+
+hook.Add("InitPostEntity", "FixMap_SilentEscape_InitPostEntity", function()
   if not SERVER then return end
   local gt = ents.FindByClass("game_text")
   for _, v in ipairs(gt) do
