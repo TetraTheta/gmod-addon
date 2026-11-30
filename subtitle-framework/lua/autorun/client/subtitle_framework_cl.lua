@@ -1,14 +1,23 @@
 if file.Exists("autorun/subtitles.lua", "LUA") then return end -- already have original
 
 ---@class SimplestSubtitle
+---@field snd string
+---@field subject string?
+---@field subjectcol Color?
+---@field text string
+---@field textcol Color?
+---@field closedcaption boolean?
 ---@field chain string?
+---@field chain_delay number?
 ---@field duration number?
 ---@field range number?
----@field text string
+---@field norepeat number?
+---@field last_caption_time number?
 
 --
 
 local DUPLICATE_WINDOW = 0.25 -- Merges one sound reported through multiple emit paths.
+local DEFAULT_DURATION = 3
 ---@type table<SimplestSubtitle, number>
 local last_sub_time = {}
 ---@type table<string, SimplestSubtitle>
@@ -30,22 +39,82 @@ function CallSimplestSubtitle(script, path, ent)
   end
 
   local now = SysTime()
+  local caption_time = sub.last_caption_time
+  if caption_time and sub.norepeat and now - caption_time < sub.norepeat then return false end
   local last_time = last_sub_time[sub]
   if last_time and now - last_time < DUPLICATE_WINDOW then return false end
   last_sub_time[sub] = now
+  sub.last_caption_time = now
 
-  gui.AddCaption(sub.text, sub.duration or 5, IsValid(ent) and ent == LocalPlayer())
+  local is_self = IsValid(ent) and ent == LocalPlayer()
+  local text, duration = ParseCaptionDirectives(sub.text, sub.duration, is_self)
+  gui.AddCaption(text, duration, is_self)
 
   if sub.chain and sub.chain ~= "" and sub.duration then
     local next_sub = sub.chain
 
     ---Displays a chained subtitle after the current one finishes.
-    timer.Simple(sub.duration, function()
+    timer.Simple(sub.chain_delay or duration, function()
       CallSimplestSubtitle(next_sub, "", ent)
     end)
   end
 
   return true
+end
+
+---Removes Source caption directives and extracts their display timing.
+---@param text string
+---@param default_duration number?
+---@param is_self boolean?
+---@return string caption
+---@return number duration
+---@return number? norepeat
+function ParseCaptionDirectives(text, default_duration, is_self)
+  local duration = default_duration or DEFAULT_DURATION
+  local norepeat
+  text = text:gsub("<len:([%d%.]+)>", function(value)
+    duration = tonumber(value) or duration
+    return ""
+  end)
+  text = text:gsub("<norepeat:([%d%.]+)>", function(value)
+    norepeat = tonumber(value)
+    return ""
+  end)
+  text = text:gsub("<delay:[%d%.]+>", "")
+  if is_self ~= nil then
+    text = text:gsub("<playerclr:([%d]+),%s*([%d]+),%s*([%d]+):([%d]+),%s*([%d]+),%s*([%d]+)>", function(r1, g1, b1, r2, g2, b2)
+      return string.format("<clr:%d,%d,%d>", tonumber(is_self and r1 or r2), tonumber(is_self and g1 or g2), tonumber(is_self and b1 or b2))
+    end)
+  end
+  text = text:gsub("<clr:([%d]+),%s*([%d]+),%s*([%d]+)>", function(r, g, b)
+    return string.format("<clr:%d,%d,%d>", tonumber(r), tonumber(g), tonumber(b))
+  end)
+  text = text:gsub("<[/]?([iIbB])>", function(tag)
+    return string.format("<%s>", tag:upper())
+  end)
+  return text, duration, norepeat
+end
+
+---Splits a raw Source caption into timed phrases.
+---@param text string
+---@param default_duration number?
+---@return table<table>
+local function ParseCaptionSegments(text, default_duration)
+  local segments = {}
+  local cursor = 1
+  for phrase, delay, finish in text:gmatch("(.-)<delay:([%d%.]+)>()") do
+    local clean_phrase, duration, norepeat = ParseCaptionDirectives(phrase, default_duration)
+    if string.Trim(clean_phrase) ~= "" then
+      segments[#segments + 1] = { delay = tonumber(delay), duration = duration, norepeat = norepeat, text = clean_phrase }
+    end
+    cursor = finish
+  end
+
+  local final_phrase, duration, norepeat = ParseCaptionDirectives(text:sub(cursor), default_duration)
+  if string.Trim(final_phrase) ~= "" then
+    segments[#segments + 1] = { duration = duration, norepeat = norepeat, text = final_phrase }
+  end
+  return segments
 end
 
 ---Formats a localized phrase for the caption renderer.
@@ -83,14 +152,21 @@ local function LoadSubtitles()
   for _, sub_group in pairs(Subtitles_Table) do
     for _, sub_data in pairs(sub_group) do
       if sub_data.snd and sub_data.text then
-        local caption = sub_data.closedcaption and "<sfx>" or ""
+        local segments = ParseCaptionSegments(sub_data.text, sub_data.duration)
+        local chain_base = sub_data.snd
 
-        if sub_data.subject and sub_data.subject ~= "" then
-          caption = caption .. FormatPhrase(sub_data.subject, sub_data.subjectcol or color_white, "[", "]") .. " "
+        if segments[1] and sub_data.subject and sub_data.subject ~= "" then
+          local subject = FormatPhrase(sub_data.subject, sub_data.subjectcol or color_white, "[", "]") .. " "
+          segments[1].text = subject .. segments[1].text
         end
 
-        caption = caption .. FormatPhrase(sub_data.text, sub_data.textcol or color_white)
-        RegisterSimplestSubtitle(sub_data.snd, caption, sub_data.duration, sub_data.range, sub_data.chain)
+        for index, segment in ipairs(segments) do
+          local snd = index == 1 and chain_base or chain_base .. "__chain" .. index
+          local chain = index < #segments and (chain_base .. "__chain" .. index + 1) or nil
+          local caption = sub_data.closedcaption and "<sfx>" or ""
+          caption = caption .. FormatPhrase(segment.text, sub_data.textcol or color_white)
+          RegisterSimplestSubtitle(snd, caption, segment.duration, sub_data.range, chain or sub_data.chain, segment.delay or sub_data.chain_delay, segment.norepeat)
+        end
       end
     end
   end
@@ -106,8 +182,10 @@ end
 ---@param duration number?
 ---@param range number?
 ---@param chain string?
-function RegisterSimplestSubtitle(snd, text, duration, range, chain)
-  local sub = { chain = chain, duration = duration, range = range, text = text }
+---@param chain_delay number?
+---@param norepeat number?
+function RegisterSimplestSubtitle(snd, text, duration, range, chain, chain_delay, norepeat)
+  local sub = { chain = chain, chain_delay = chain_delay, duration = duration, norepeat = norepeat, range = range, text = text }
   snd_to_sub[snd] = sub
 
   local props = sound.GetProperties(snd)
@@ -138,17 +216,48 @@ end)
 ---Displays the built-in subtitle samples and exercises duplicate suppression.
 local function TestSubtitles()
   table.Empty(last_sub_time)
-  assert(CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_1"), "Subtitle test data was not loaded")
+  assert(CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_1", "", LocalPlayer()), "Subtitle test data was not loaded")
 
   ---Verifies that the same subtitle is suppressed across adjacent ticks.
   timer.Simple(DUPLICATE_WINDOW / 2, function()
-    assert(not CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_1", "", LocalPlayer():GetActiveWeapon()), "Duplicate subtitle was displayed")
+    assert(not CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_1", "", LocalPlayer()), "Duplicate subtitle was displayed")
   end)
 
-  CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_2")
-  CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_3")
-  CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_4")
-  CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_5")
+  timer.Simple(3.1, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_2", "", LocalPlayer())
+  end)
+
+  timer.Simple(6.2, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_3", "", LocalPlayer())
+  end)
+
+  timer.Simple(10.3, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_4", "", LocalPlayer())
+  end)
+
+  timer.Simple(15.4, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_5", "", LocalPlayer())
+  end)
+
+  timer.Simple(20.5, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_6", "", LocalPlayer())
+  end)
+
+  timer.Simple(22.1, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_7", "", LocalPlayer())
+  end)
+
+  timer.Simple(27.2, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_9", "", LocalPlayer())
+  end)
+
+  timer.Simple(40.5, function()
+    CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_10", "", LocalPlayer())
+  end)
+
+  timer.Simple(41, function()
+    assert(not CallSimplestSubtitle("SIMPLEST_SUBTITLE_TEST_10", "", LocalPlayer()), "norepeat directive was ignored")
+  end)
 end
 
 concommand.Add("subtitles_reload", LoadSubtitles)
