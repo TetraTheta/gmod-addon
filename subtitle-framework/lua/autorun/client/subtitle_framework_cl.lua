@@ -29,8 +29,9 @@ Subtitles_Table = Subtitles_Table or {}
 ---@param text string
 ---@return string
 local function GetSubtitlePhrase(text)
-  local phrase = language.GetPhrase(text)
-  if phrase == text then return text end
+  if text:sub(1, 1) ~= "#" then return text end
+  local phrase = language.GetPhrase(text:sub(2))
+  if phrase == text:sub(2) then return text:sub(2) end
   return phrase
 end
 
@@ -140,7 +141,10 @@ end
 local function TranslateCaption(text)
   return (text:gsub("([^<]*)(<[^>]*>|$)", function(literal, tag)
     if literal == "" then return tag end
-    return GetSubtitlePhrase(literal) .. tag
+    local phrase = literal:gsub("([^#]*)#([^#]*)", function(before, key)
+      return before .. GetSubtitlePhrase("#" .. key)
+    end)
+    return phrase .. tag
   end))
 end
 

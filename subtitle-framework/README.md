@@ -105,15 +105,17 @@ The second entry starts 3 seconds after the first starts. If `chain_delay` is om
 
 ## Localized text
 
-The framework passes `text` and `subject` through Garry's Mod's phrase lookup. If a matching language phrase exists, its localized value is shown; otherwise the string is shown as written. This lets you use either direct text or language phrase keys:
+The framework only passes text prefixed with `#` through Garry's Mod's phrase lookup. Text without that prefix is shown literally, even when a matching language phrase exists. The prefix is removed before the lookup. This lets you distinguish literal captions from language phrase keys:
 
 ```lua
 {
   snd = "npc_citizen.voices",
-  text = "my_map.citizen_greeting",
-  subject = "my_map.citizen_name"
+  text = "#my_map.citizen_greeting",
+  subject = "#my_map.citizen_name"
 }
 ```
+
+For caption text, each `#`-prefixed phrase is looked up separately while inline caption tags stay in place. If a translated phrase needs formatting, include the tags in the language properties value, for example `Portal=<I>포털</I>` and use `text = "#Portal"`.
 
 ## Notes
 
