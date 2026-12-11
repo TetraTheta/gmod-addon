@@ -142,6 +142,50 @@ local TRACE_PASSABLE_BREAKABLES = {
   func_breakable_surf = true
 }
 
+-- NPC classes listed here are always treated as hostile regardless of Disposition.
+local HOSTILE_CLASSES = {
+  ["ci_*"] = true,
+}
+-- NPC classes listed here are always excluded as hostile regardless of Disposition.
+local EXEMPT_CLASSES = {
+  ["ci_bloodpool"] = true,
+  ["ci_shadow"] = true,
+  ["ci_transmitter"] = true,
+  ["ci_vines"] = true,
+}
+-- Hostile NPC class cache
+local HOSTILE_CLASSES_CACHE = {
+  exact = {},
+  patterns = {}
+}
+for className, enabled in pairs(HOSTILE_CLASSES) do
+  if enabled then
+    if className:find("*", 1, true) then
+      local escaped = className:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+      local pattern = "^" .. escaped:gsub("%%%*", ".*") .. "$"
+      table.insert(HOSTILE_CLASSES_CACHE.patterns, pattern)
+    else
+      HOSTILE_CLASSES_CACHE.exact[className] = true
+    end
+  end
+end
+-- Exempt NPC class cache
+local EXEMPT_CLASSES_CACHE = {
+  exact = {},
+  patterns = {}
+}
+for className, enabled in pairs(EXEMPT_CLASSES) do
+  if enabled then
+    if className:find("*", 1, true) then
+      local escaped = className:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+      local pattern = "^" .. escaped:gsub("%%%*", ".*") .. "$"
+      table.insert(EXEMPT_CLASSES_CACHE.patterns, pattern)
+    else
+      EXEMPT_CLASSES_CACHE.exact[className] = true
+    end
+  end
+end
+
 list.Set("NPC", "sc_turret", {
   Category = ENT.Category,
   Class = "sc_turret",
@@ -196,8 +240,32 @@ end
 ---@param target Entity
 ---@return boolean
 local function HatesOwner(owner, target)
-  ---@cast target NPC
-  return target:Disposition(owner) == D_HT
+  if not IsValid(target) or not IsValid(owner) then return false end
+
+  local cls = target:GetClass()
+  -- Exemption
+  if EXEMPT_CLASSES_CACHE.exact[cls] then return false end
+  for i = 1, #EXEMPT_CLASSES_CACHE.patterns do
+    if cls:match(EXEMPT_CLASSES_CACHE.patterns[i]) then return false end
+  end
+  -- Always hostile
+  if HOSTILE_CLASSES_CACHE.exact[cls] then return true end
+  for i = 1, #HOSTILE_CLASSES_CACHE.patterns do
+    if cls:match(HOSTILE_CLASSES_CACHE.patterns[i]) then return true end
+  end
+
+  -- Normal NPC or NextBot that provides `:GetRelationship()`
+  if isfunction(target.Disposition) then
+    ---@cast target NPC
+    return target:Disposition(owner) == D_HT
+  end
+
+  -- Generic NextBot (not perfect)
+  if target:IsNextBot() then
+    return target.Enemy == owner or (isfunction(target.GetEnemy) and target:GetEnemy() == owner)
+  end
+
+  return false
 end
 
 ---@param self SCTurret
