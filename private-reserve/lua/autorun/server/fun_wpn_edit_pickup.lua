@@ -22,6 +22,7 @@ local weapon_replacements = {
     target_class = "scw_mm_smg1"
   }
 }
+local previous_active_weapons = {}
 local spawn_menu_gives = {}
 
 --
@@ -35,19 +36,41 @@ end
 ---@param ply Player
 ---@param src_cls string
 ---@param replacement PickupWeaponReplacement
-local function EditPickupWeapon(ply, src_cls, replacement)
+---@param previous_wep Weapon?
+local function EditPickupWeapon(ply, src_cls, replacement, previous_wep)
   if not IsValid(ply) then return end
   ply:SetSuppressPickupNotices(false)
   if not ply:Alive() or not ply:HasWeapon(src_cls) then return end
-  local active_wep = ply:GetActiveWeapon()
-  local had_active_wep = IsValid(active_wep)
-  local should_select = had_active_wep and active_wep:GetClass() == src_cls
-  if not ply:HasWeapon(replacement.target_class) then
-    local target_wep = ply:Give(replacement.target_class, false)
-    if not IsValid(target_wep) then return end
-    should_select = should_select or not had_active_wep or target_wep:GetWeight() > active_wep:GetWeight()
+
+  local had_previous_wep = IsValid(previous_wep) and previous_wep ~= nil
+  local should_select = false
+
+  if had_previous_wep and previous_wep ~= nil then
+    should_select = previous_wep:GetClass() == src_cls
   end
-  if should_select then ply:SelectWeapon(replacement.target_class) end
+
+  local target_wep = ply:GetWeapon(replacement.target_class)
+  local already_owned = IsValid(target_wep)
+
+  if not already_owned then
+    target_wep = ply:Give(replacement.target_class, false)
+    if not IsValid(target_wep) then return end
+
+    if not had_previous_wep or previous_wep == nil then
+      should_select = true
+    else
+      should_select = should_select or target_wep:GetWeight() > previous_wep:GetWeight()
+    end
+  end
+
+  if should_select then
+    ply:SelectWeapon(replacement.target_class)
+  elseif already_owned and previous_wep ~= nil and IsValid(previous_wep) then
+    if ply:GetActiveWeapon() ~= previous_wep then
+      ply:SelectWeapon(previous_wep:GetClass())
+    end
+  end
+
   ply:StripWeapon(src_cls)
   ply:GiveAmmo(replacement.ammo_count, replacement.ammo_type, false)
 end
@@ -75,7 +98,21 @@ local function OnWeaponEquip(wep, ply)
     return
   end
   ply:SetSuppressPickupNotices(true)
-  timer.Simple(0, function() EditPickupWeapon(ply, src_cls, replacement) end)
+  timer.Simple(0, function()
+    local previous_wep = previous_active_weapons[ply]
+    previous_active_weapons[ply] = nil
+    EditPickupWeapon(ply, src_cls, replacement, previous_wep)
+  end)
+end
+
+---@param ply Player
+---@param old_wep Weapon
+---@param new_wep Weapon
+local function OnPlayerSwitchWeapon(ply, old_wep, new_wep)
+  if not IsValid(new_wep) then return end
+  local src_cls = new_wep:GetClass()
+  if not weapon_replacements[src_cls] then return end
+  previous_active_weapons[ply] = old_wep
 end
 
 --[[
@@ -85,4 +122,5 @@ end
 ]]
 
 hook.Add("PlayerGiveSWEP", "PR_EditWeaponPickup_PlayerGiveSWEP", OnPlayerGiveSWEP)
+hook.Add("PlayerSwitchWeapon", "PR_EditWeaponPickup_PlayerSwitchWeapon", OnPlayerSwitchWeapon)
 hook.Add("WeaponEquip", "PR_EditWeaponPickup_WeaponEquip", OnWeaponEquip)
