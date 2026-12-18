@@ -77,44 +77,6 @@ local function _OpenLinkedAreaportals(ent)
   end
 end
 
----Open areaportals that are near the removed door.
----@param ent Entity
-local function _OpenLinkedAreaportals2(ent)
-  if CLIENT then return end
-  local areaportalDistanceSqr = 192 * 192
-  local doorClasses = {
-    ["func_door"] = true,
-    ["func_door_rotating"] = true,
-    ["prop_door_rotating"] = true,
-  }
-  if not doorClasses[ent:GetClass()] then return end
-  local center = ent:WorldSpaceCenter()
-  local doors = { ent }
-  for class in pairs(doorClasses) do
-    for _, door in ipairs(e_FindByClass(class)) do
-      if door ~= ent and door:NearestPoint(center):DistToSqr(center) <= areaportalDistanceSqr then
-        t_insert(doors, door)
-      end
-    end
-  end
-  for _, portal in ipairs(e_FindByClass("func_areaportal")) do
-    local target = portal:GetInternalVariable("target")
-    if not isstring(target) then target = portal:GetKeyValues().target end
-    for _, door in ipairs(doors) do
-      local name = door:GetName()
-      if name ~= "" then name = s_lower(name) end
-      local linkedByName = name ~= "" and isstring(target) and s_lower(target) == name
-      -- ponytail: no exposed BSP room query here; nearest portal catches button-driven maps.
-      local linkedByArea = portal:NearestPoint(door:WorldSpaceCenter()):DistToSqr(door:WorldSpaceCenter()) <= areaportalDistanceSqr
-      if linkedByName or linkedByArea then
-        DevEntMsgN(portal, "OpenLinkedAreaportals2: Open")
-        portal:Fire("Open")
-        break
-      end
-    end
-  end
-end
-
 ---Remove constraints from entity.
 ---@param ent Entity
 local function _RemoveConstraints(ent)
