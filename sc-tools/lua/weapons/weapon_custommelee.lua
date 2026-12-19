@@ -247,7 +247,7 @@ function SWEP:PrimaryAttack()
   ---@cast owner NPC|Player
   if owner:IsPlayer() then
     ---@cast owner Player
-    owner:SetAnimation(PLAYER_ATTACK1)
+    owner:DoAttackEvent()
     self:SendWeaponAnim(ACT_VM_HITCENTER)
   end
   self:SCMeleeSwing(owner, nil)

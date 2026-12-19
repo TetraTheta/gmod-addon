@@ -358,7 +358,7 @@ function SWEP:SecondaryAttack()
   end
 
   owner:RemoveAmmo(1, self.Secondary.Ammo)
-  owner:SetAnimation(PLAYER_ATTACK1)
+  owner:DoAttackEvent()
   self:EmitSound(self.Secondary.CFG_SoundCharge)
   if not self:_SendSequence("shake") then self:SendWeaponAnim(ACT_VM_FIDGET) end
   self:SetNextPrimaryFire(CurTime() + self.Secondary.CFG_Delay)

@@ -336,7 +336,7 @@ function SWEP:SecondaryAttack()
 
   self:EmitSound(self.Secondary.CFG_Sound)
   self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
-  owner:SetAnimation(PLAYER_ATTACK1)
+  owner:DoAttackEvent()
   owner:RemoveAmmo(1, self.Secondary.Ammo)
   self:SetNextPrimaryFire(CurTime() + self.Secondary.CFG_PrimaryDelay)
   self:SetNextSecondaryFire(CurTime() + self.Secondary.CFG_Delay)
