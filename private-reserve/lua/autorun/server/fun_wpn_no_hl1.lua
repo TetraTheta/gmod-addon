@@ -1,7 +1,11 @@
 -- Replace HL1 weapons to HL2 weapons because I don't play Half-Life: Source
 local replacements = {
   weapon_357_hl1 = "weapon_357",
+  weapon_crossbow_hl1 = "weapon_crossbow",
   weapon_crowbar_hl1 = "weapon_crowbar",
+  weapon_glock_hl1 = "weapon_pistol",
+  weapon_mp5_hl1 = "weapon_smg1",
+  weapon_rpg_hl1 = "weapon_rpg",
   weapon_shotgun_hl1 = "weapon_shotgun",
 }
 
