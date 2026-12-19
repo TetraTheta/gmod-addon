@@ -4,7 +4,6 @@ sctools.command = {}
 sctools.protect = {} -- GodMode (Hidden Table)
 module("sctools", package.seeall)
 --
---if CLIENT then return end
 --
 -- localize functions for optimization
 local b_bor = bit.bor
@@ -27,6 +26,9 @@ local t_insert = table.insert
 local t_IsEmpty = table.IsEmpty
 local u_GetPlayerTrace = util.GetPlayerTrace
 local u_TraceLine = util.TraceLine
+
+---@class Entity
+---@field SCTOOLS_REMOVAL boolean|nil
 
 --[[
 #################
@@ -196,13 +198,13 @@ function sctools.RemoveEntity(ent)
   if removeType == 0 then
     -- Remove effect
     DevEntMsgN(ent, "RemoveEntity: Remove")
-    ent.SCTOOLS_REMOVAL = true ---@diagnostic disable-line inject-field
+    ent.SCTOOLS_REMOVAL = true
     _RemoveEntity(ent)
   elseif removeType == 1 then
     -- CLIENT can't dissolve entity, so just remove it
     if CLIENT then
       DevEntMsgN(ent, "RemoveEntity: Remove")
-      ent.SCTOOLS_REMOVAL = true ---@diagnostic disable-line inject-field
+      ent.SCTOOLS_REMOVAL = true
       _RemoveEntity(ent)
     end
     -- Dissolve effect
@@ -222,15 +224,15 @@ function sctools.RemoveEntity(ent)
     }
     if class_break[class] then
       DevEntMsgN(ent, "RemoveEntity: Break")
-      ent.SCTOOLS_REMOVAL = true ---@diagnostic disable-line inject-field
+      ent.SCTOOLS_REMOVAL = true
       ent:Fire("Break")
     elseif class_remove[class] then
       DevEntMsgN(ent, "RemoveEntity: Remove")
-      ent.SCTOOLS_REMOVAL = true ---@diagnostic disable-line inject-field
+      ent.SCTOOLS_REMOVAL = true
       _RemoveEntity(ent)
     else
       DevEntMsgN(ent, "RemoveEntity: Dissolve")
-      ent.SCTOOLS_REMOVAL = true ---@diagnostic disable-line inject-field
+      ent.SCTOOLS_REMOVAL = true
       -- surprisingly, calling Entity:Dissolve() directly is highly optimized.
       -- It runs natively in C++ using direct memory pointers, avoiding the heavy
       -- server overhead of assigning targetnames and performing string lookups
