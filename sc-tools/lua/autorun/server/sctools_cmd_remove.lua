@@ -6,6 +6,22 @@ local RemoveConstraintsFromEntity = sctools.RemoveConstraints
 local RemoveEntity = sctools.RemoveEntity
 
 --[[
+##############
+#    HOOK    #
+##############
+]]
+
+---Process `SCTOOLS_REMOVAL_EXEMPT` KeyValue in map
+---@param ent Entity
+---@param key string
+---@param value string
+hook.Add("EntityKeyValue", "SCTOOLS_RemovalExempt", function(ent, key, value)
+  if not IsValid or key:lower() ~= "sctools_removal_exempt" then return end
+  local v = value:Trim():lower()
+  ent.SCTOOLS_REMOVAL_EXEMPT = v ~= "" and v ~= "0" and v ~= "false"
+end)
+
+--[[
 #################
 #    COMMAND    #
 #################

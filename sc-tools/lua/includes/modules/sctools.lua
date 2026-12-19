@@ -29,6 +29,7 @@ local u_TraceLine = util.TraceLine
 
 ---@class Entity
 ---@field SCTOOLS_REMOVAL boolean|nil
+---@field SCTOOLS_REMOVAL_EXEMPT boolean|nil
 
 --[[
 #################
@@ -192,6 +193,10 @@ end
 ---@param ent Entity
 function sctools.RemoveEntity(ent)
   if not IsValid(ent) or ent:IsPlayer() then return end
+  -- Return early if it is marked as an exemption
+  -- `SCTOOLS_REMOVAL_EXEMPT` KeyValue is processed in a hook of `sctools_cmd_remove.lua`
+  if ent.SCTOOLS_REMOVAL_EXEMPT then return end
+  --
   local removeType = GetConVar("sc_remove_effect"):GetInt()
   _DisableNPC(ent)
   _OpenLinkedAreaportals(ent)
