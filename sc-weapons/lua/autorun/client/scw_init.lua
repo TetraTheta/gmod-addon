@@ -27,6 +27,7 @@ killicon.Add("env_explosion", "effects/killicons/explosion", Color(255, 80, 0, 2
 killicon.AddFont("crossbow_bolt", "HL2MPTypeDeath", "1", Color(255, 80, 0, 255), 0.52)
 killicon.AddFont("npc_grenade_frag", "HL2MPTypeDeath", "4", Color(255, 80, 0, 255), 0.56)
 --
+killicon.Add("scw_flamethrower", "effects/killicons/fire", Color(255, 80, 0, 255)) -- Color(255, 80, 0, 255)
 killicon.AddFont("scaw_mp5", "CSD", "x", Color(255, 80, 0, 255), 0.52)
 killicon.AddFont("scaw_mp5_clean", "CSD", "x", Color(255, 80, 0, 255), 0.52)
 killicon.AddFont("scaw_mp5sd", "CSD", "x", Color(255, 80, 0, 255), 0.52)

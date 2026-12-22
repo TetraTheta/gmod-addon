@@ -65,11 +65,15 @@ _AddHooks("scaw_pistol")
 _AddHooks("scaw_pistol_clean")
 
 --[[
-############################################################
-#    PREVENT SECONDARY FIRE WHEN CONTEXT MENU IS OPENED    #
-############################################################
+##################################################
+#    PREVENT FIRE WHEN CONTEXT MENU IS OPENED    #
+##################################################
 ]]
-local context_menu_weapons = {
+local context_menu_primary_weapons = {
+  scw_flamethrower = true,
+}
+
+local context_menu_secondary_weapons = {
   scaw_mp5 = true,
   scaw_mp5_clean = true,
   scaw_mp5sd = true,
@@ -92,11 +96,18 @@ if SERVER then
     ply:SetNWBool("SCW_IsContextMenuOpened", open)
   end)
 
-  ---@param ply any
-  ---@param cmd any
+  ---@param ply Player
+  ---@param cmd CUserCmd
+  hook.Add("StartCommand", "SCW_ContextMenuPrimaryFire", function(ply, cmd)
+    local wep = ply:GetActiveWeapon()
+    if IsValid(wep) and context_menu_primary_weapons[wep:GetClass()] and ply:GetNWBool("SCW_IsContextMenuOpened", false) then cmd:RemoveKey(IN_ATTACK) end
+  end)
+
+  ---@param ply Player
+  ---@param cmd CUserCmd
   hook.Add("StartCommand", "SCW_ContextMenuSecondaryFire", function(ply, cmd)
     local wep = ply:GetActiveWeapon()
-    if IsValid(wep) and context_menu_weapons[wep:GetClass()] and ply:GetNWBool("SCW_IsContextMenuOpened", false) then cmd:RemoveKey(IN_ATTACK2) end
+    if IsValid(wep) and context_menu_secondary_weapons[wep:GetClass()] and ply:GetNWBool("SCW_IsContextMenuOpened", false) then cmd:RemoveKey(IN_ATTACK2) end
   end)
 end
 
