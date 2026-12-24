@@ -21,6 +21,7 @@ SWEP.Weight = 7 -- Set this value high to prevent weapon auto-switch when acquir
 SWEP.WorldModel = "models/weapons/w_scw_mm_smg1.mdl"
 SWEP.CFG_HoldType = "smg"
 SWEP.CFG_LastMotionState = "idle"
+SWEP.CFG_PlaybackRate_Reload = 1.5
 SWEP.CFG_SlideLimit = 2
 -- SWEP Primary Fire
 SWEP.Primary.Ammo = "SMG1"
@@ -88,6 +89,24 @@ end
 ########################
 ]]
 
+function SWEP:_FinishReload()
+  local owner = self:GetOwner()
+  if SERVER and IsValid(owner) and owner:IsPlayer() then
+    ---@cast owner Player
+    local amount = math.min(self.Primary.ClipSize - self:Clip1(), owner:GetAmmoCount(self.Primary.Ammo))
+    self:SetClip1(self:Clip1() + amount)
+    owner:RemoveAmmo(amount, self.Primary.Ammo)
+  end
+
+  if CLIENT and IsValid(owner) and owner:IsPlayer() then
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(1) end
+  end
+
+  self.CFG_ReloadEndTime = 0
+  self.CFG_LastMotionState = "idle"
+end
+
 function SWEP:_GetPrimaryDamage()
   local owner = self:GetOwner()
   if owner:IsNPC() and ConVarExists("sk_npc_dmg_smg1") then return GetConVar("sk_npc_dmg_smg1"):GetInt() end
@@ -116,8 +135,9 @@ end
 
 function SWEP:Initialize()
   self.CFG_FireDuration = 0
-  self.CFG_LastPrimary = 0
   self.CFG_LastMotionState = "idle"
+  self.CFG_LastPrimary = 0
+  self.CFG_ReloadEndTime = 0
   self.CFG_ShotsFired = 0
   self:SetHoldType(self.CFG_HoldType)
 end
@@ -210,6 +230,12 @@ function SWEP:Think()
   local owner = self:GetOwner()
   if not owner:IsPlayer() then return end
   ---@cast owner Player
+
+  if self.CFG_LastMotionState == "reload" then
+    if CurTime() >= self.CFG_ReloadEndTime then self:_FinishReload()
+    else return end
+  end
+
   if not owner:KeyDown(IN_ATTACK) then
     self.CFG_FireDuration = 0
     self.CFG_ShotsFired = 0
@@ -366,11 +392,35 @@ end
 ]]
 
 function SWEP:Reload()
-  local nextSecondaryFire = self:GetNextSecondaryFire()
-  if self:DefaultReload(ACT_VM_RELOAD) then
-    self:SetNextSecondaryFire(nextSecondaryFire)
-    self.CFG_FireDuration = 0
-    self.CFG_LastMotionState = "reload"
-    self.CFG_ShotsFired = 0
+  if self.CFG_LastMotionState == "reload" then return end
+
+  local owner = self:GetOwner()
+  if not IsValid(owner) then return end
+
+  if self:Clip1() >= self.Primary.ClipSize then return end
+
+  -- NPC reload
+  if owner:IsNPC() then
+    if self:Ammo1() <= 0 then return end
+    self:DefaultReload(ACT_VM_RELOAD)
+    return
   end
+
+  -- Player reload
+  if not owner:IsPlayer() then return end
+  ---@cast owner Player
+  if owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
+  local vm = owner:GetViewModel()
+  if not IsValid(vm) then return end
+  self:SendWeaponAnim(ACT_VM_RELOAD)
+  vm:SetPlaybackRate(self.CFG_PlaybackRate_Reload)
+  local duration = vm:SequenceDuration() / self.CFG_PlaybackRate_Reload
+  local finishTime = CurTime() + duration
+  self:SetNextPrimaryFire(finishTime)
+  self:SetNextSecondaryFire(finishTime)
+
+  self.CFG_FireDuration = 0
+  self.CFG_LastMotionState = "reload"
+  self.CFG_ReloadEndTime = finishTime
+  self.CFG_ShotsFired = 0
 end
