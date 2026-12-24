@@ -21,10 +21,11 @@ SWEP.Weight = 7 -- Set this value high to prevent weapon auto-switch when acquir
 SWEP.WorldModel = "models/weapons/w_scw_mm_shotgun.mdl"
 SWEP.CFG_HoldType = "shotgun"
 SWEP.CFG_LastMotionState = "idle"
+SWEP.CFG_PlaybackRate_Reload = 1.2
 -- SWEP Primary Fire
 SWEP.Primary.Ammo = "Buckshot"
 SWEP.Primary.Automatic = true
-SWEP.Primary.ClipSize = 8 -- 6
+SWEP.Primary.ClipSize = 8    -- 6
 SWEP.Primary.DefaultClip = 8 -- 6
 SWEP.Primary.CFG_Damage = ConVarExists("sk_plr_dmg_buckshot") and ConVarExists("sk_plr_dmg_scw_mm_shotgun_mult") and GetConVar("sk_plr_dmg_buckshot"):GetInt() * GetConVar("sk_plr_dmg_scw_mm_shotgun_mult"):GetFloat() or 16
 SWEP.Primary.CFG_Delay = 0.7
@@ -111,8 +112,14 @@ function SWEP:_FinishReload()
   self.CFG_InReload = false
   self.CFG_ReloadFinishPending = false
   self:SendWeaponAnim(ACT_SHOTGUN_RELOAD_FINISH)
+  local owner = self:GetOwner()
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(self.CFG_PlaybackRate_Reload) end
+  end
   self:SetBodygroup(1, 1)
-  local duration = self:SequenceDuration()
+  local duration = self:SequenceDuration() / self.CFG_PlaybackRate_Reload
   self:SetNextPrimaryFire(CurTime() + duration)
   self:SetNextSecondaryFire(CurTime() + duration)
   self.CFG_NextReloadStep = CurTime() + duration
@@ -125,26 +132,31 @@ function SWEP:_GetNPCDamage()
   return 8
 end
 
----@return number
-function SWEP:_GetPrimaryDamage()
-  return self.Primary.CFG_Damage
-end
-
 ---@return nil
 function SWEP:_InsertShell()
   local owner = self:GetOwner()
   if not (IsValid(owner) and owner:IsPlayer()) then return end
   ---@cast owner Player
-  if owner:GetAmmoCount(self.Primary.Ammo) <= 0 or self:Clip1() >= self.Primary.ClipSize then return end
-  self:SetClip1(self:Clip1() + 1)
-  owner:RemoveAmmo(1, self.Primary.Ammo)
+  local clip = self:Clip1()
+  local ammo = owner:GetAmmoCount(self.Primary.Ammo)
+  local capacity = self.Primary.ClipSize
+  local amount = math.min(2, capacity - clip, ammo) -- reload 2 shells at once
+  if amount <= 0 then return end
+  self:SetClip1(clip + amount)
+  owner:RemoveAmmo(amount, self.Primary.Ammo)
 end
 
 ---@return nil
 function SWEP:_Pump()
   self.CFG_NeedPump = false
   self:SendWeaponAnim(ACT_SHOTGUN_PUMP)
-  local duration = self:SequenceDuration()
+  local owner = self:GetOwner()
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(self.CFG_PlaybackRate_Reload) end
+  end
+  local duration = self:SequenceDuration() / self.CFG_PlaybackRate_Reload
   self:SetNextPrimaryFire(CurTime() + duration)
   self:SetNextSecondaryFire(CurTime() + duration)
   self.CFG_LastMotionState = "pump"
@@ -175,8 +187,14 @@ function SWEP:_StartReload()
   self.CFG_DelayedFire1 = false
   self.CFG_DelayedFire2 = false
   self:SendWeaponAnim(ACT_SHOTGUN_RELOAD_START)
+  local owner = self:GetOwner()
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(self.CFG_PlaybackRate_Reload) end
+  end
   self:SetBodygroup(1, 0)
-  local duration = self:SequenceDuration()
+  local duration = self:SequenceDuration() / self.CFG_PlaybackRate_Reload
   self:SetNextPrimaryFire(CurTime() + duration)
   self:SetNextSecondaryFire(CurTime() + duration)
   self.CFG_NextReloadStep = CurTime() + duration
@@ -199,6 +217,9 @@ function SWEP:_ThinkMotion()
   elseif owner:KeyDown(IN_WALK) then
     state = "lowidle"
   end
+
+  local vm = owner:GetViewModel()
+  if IsValid(vm) then vm:SetPlaybackRate(1) end
 
   if state == self.CFG_LastMotionState then return end
   if state == "lowidle" and self.CFG_LastMotionState ~= "lowidle" then self:_SendSequence("idletolow") end
@@ -241,7 +262,12 @@ function SWEP:_ThinkReload()
   self:_InsertShell()
   self:EmitSound("SCW.MM.Shotgun.Reload")
   self:SendWeaponAnim(ACT_VM_RELOAD)
-  local duration = self:SequenceDuration()
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(self.CFG_PlaybackRate_Reload) end
+  end
+  local duration = self:SequenceDuration() / self.CFG_PlaybackRate_Reload
   self:SetNextPrimaryFire(CurTime() + duration)
   self:SetNextSecondaryFire(CurTime() + duration)
   self.CFG_NextReloadStep = CurTime() + duration
@@ -447,7 +473,7 @@ function SWEP:PrimaryAttack()
   ---@type Bullet
   local bullet = {
     AmmoType = self.Primary.Ammo,
-    Damage = self:_GetPrimaryDamage(),
+    Damage = self.Primary.CFG_Damage,
     Dir = owner:GetAimVector(),
     Force = self.Primary.CFG_Force,
     Num = self.Primary.CFG_Num,
@@ -461,6 +487,11 @@ function SWEP:PrimaryAttack()
   owner:ViewPunch(Angle(math.Rand(-2, -1), math.Rand(-2, 2), 0))
   self:TakePrimaryAmmo(1)
   self:EmitSound(self.Primary.CFG_Sound)
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(1) end
+  end
   self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
   self:SetNextPrimaryFire(CurTime() + self:SequenceDuration())
   self:SetNextSecondaryFire(CurTime() + self:SequenceDuration())
@@ -501,7 +532,7 @@ function SWEP:SecondaryAttack()
   ---@type Bullet
   local bullet = {
     AmmoType = self.Primary.Ammo,
-    Damage = self:_GetPrimaryDamage(),
+    Damage = self.Primary.CFG_Damage,
     Dir = owner:GetAimVector(),
     Force = self.Primary.CFG_Force,
     Num = self.Secondary.CFG_Num,
@@ -515,6 +546,11 @@ function SWEP:SecondaryAttack()
   owner:ViewPunch(Angle(math.Rand(-5, 5), 0, 0))
   self:TakePrimaryAmmo(self.Secondary.CFG_AmmoTake)
   self:EmitSound(self.Secondary.CFG_Sound)
+  if owner:IsPlayer() then
+    ---@cast owner Player
+    local vm = owner:GetViewModel()
+    if IsValid(vm) then vm:SetPlaybackRate(1) end
+  end
   self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
   self:SetNextPrimaryFire(CurTime() + self:SequenceDuration())
   self:SetNextSecondaryFire(CurTime() + self:SequenceDuration())
